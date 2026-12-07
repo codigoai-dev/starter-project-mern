@@ -102,10 +102,11 @@ for (const file of await walk('app', /\.(ts|tsx)$/)) {
   }
 }
 
-// A feature's collections are used only by that feature (and by versions that replace it).
+// A module's collections are used only by that module (and by versions that replace it).
 const owner = await collections(found.keys());
-for (const file of await walk('features', /\.ts$/)) {
-  const me = file.split(sep)[1];
+for (const file of [...(await walk('features', /\.ts$/)), ...(await walk('core', /\.ts$/))]) {
+  const [top, folder] = file.split(sep);
+  const me = top === 'core' ? 'core' : folder;
   const text = await readFile(file, 'utf8');
   const family = new Set([me]);
   for (let old = found.get(me)?.replaces; old && !family.has(old); old = found.get(old)?.replaces) family.add(old);
