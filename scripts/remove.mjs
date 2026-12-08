@@ -1,8 +1,8 @@
 // Removes a feature: npm run remove -- <feature>
 // Deletes its folder (routes, menu links and slot content go with it) Never touches the database.
-import { access, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { imports, manifests, collections, walk } from './project.mjs';
+import { imports, manifests, collections, prune, walk } from './project.mjs';
 import { register } from './registry.mjs';
 
 const fail = message => { console.error(message); process.exit(1); };
@@ -26,16 +26,29 @@ if (successor && !hasDatabase) {
   await writeFile(join('features', successor, 'manifest.json'), JSON.stringify(next, null, 2) + '\n');
 }
 if (successor && hasDatabase) {
-  // Retire: delete the code, keep the migrations that created the tables the new version uses.
-  for (const entry of await readdir(folder)) if (!['backend', 'manifest.json'].includes(entry)) await rm(join(folder, entry), { recursive: true });
-  for (const entry of await readdir(join(folder, 'backend'))) {
-    if (entry !== 'db') await rm(join(folder, 'backend', entry), { recursive: true });
+  // Retire: keep the migrations (the new version uses their collections) and whatever they import.
+  // Worked out before anything is deleted.
+  const database = `features/${id}/backend/db/`;
+  const keep = new Set([`features/${id}/manifest.json`]);
+  const queue = (await walk(database, /./)).map(file => file.replaceAll('\\', '/'));
+  while (queue.length) {
+    const file = queue.pop();
+    if (keep.has(file)) continue;
+    keep.add(file);
+    if (!/\.(ts|tsx|mjs|js)$/.test(file)) continue;
+    for (const target of await imports(file)) {
+      for (const end of ['', '.ts', '.tsx', '/index.ts']) {
+        const found = (target + end).replaceAll('\\', '/');
+        if (found.startsWith(`features/${id}/`) && (await stat(found).then(s => s.isFile(), () => false))) queue.push(found);
+      }
+    }
   }
+  await prune(folder, file => keep.has(file));
   const retired = { id, enabled: false, retired: true, requires: found.get(id).requires, pages: [] };
   await writeFile(join(folder, 'manifest.json'), JSON.stringify(retired, null, 2) + '\n');
   await register();
   await rm('dist', { recursive: true, force: true });
-  console.log(`retired "${id}": code deleted, database migrations kept for "${successor}". Then: npm run build`);
+  console.log(`retired "${id}": code deleted; database migrations and what they import kept for "${successor}". Then: npm run build`);
   process.exit(0);
 }
 const pages = found.get(id)?.pages ?? [];

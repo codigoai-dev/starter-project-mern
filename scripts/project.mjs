@@ -1,5 +1,5 @@
 // Small shared helpers for the scripts.
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, rm, rmdir } from 'node:fs/promises';
 import { join, normalize, dirname } from 'node:path';
 
 // Files under a folder.
@@ -55,4 +55,14 @@ export async function collections(ids) {
     }
   }
   return owner;
+}
+
+// Deletes every file under a folder that `keep` doesn't want (paths use "/"), then the folders left empty.
+export async function prune(dir, keep) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = `${dir.replaceAll('\\', '/')}/${entry.name}`;
+    if (entry.isDirectory()) await prune(path, keep);
+    else if (!keep(path)) await rm(path);
+  }
+  if (!(await readdir(dir)).length) await rmdir(dir);
 }

@@ -161,4 +161,4 @@ The starter has no look of its own, on purpose. Design one for this product; aim
   1. `npm run replace -- tasks tasks-v2` (a disabled copy).
   2. Change the copy, keeping file names and `index.ts` exports. Add only new, additive migrations.
   3. `npm run switch -- tasks tasks-v2`, then migrate and build. Reverse the names to go back.
-  4. Once proven, `npm run remove -- tasks` (its migrations are kept).
+  4. Once proven, `npm run remove -- tasks` (its migrations and what they import are kept).
