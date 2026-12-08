@@ -28,6 +28,9 @@ for (const [id, manifest] of found) {
   const unknown = (object, kind) => Object.keys(object).filter(k => !FIELDS[kind].includes(k))
     .forEach(k => report(file, `unknown field "${k}". Fix the spelling, or add support for it in scripts/`));
   unknown(manifest, 'manifest');
+  if (id === 'core' && (manifest.enabled === false || manifest.requires?.length || manifest.replaces || manifest.retired)) {
+    report(file, 'core is always on: keep "enabled": true and "requires": [], with no "replaces" or "retired"');
+  }
   if (manifest.id !== id) report(file, `"id" must be "${id}"`);
   if (!Array.isArray(manifest.requires)) { report(file, '"requires" must be a list'); continue; }
   for (const need of manifest.requires) if (!found.has(need)) report(file, `requires "${need}", which does not exist`);

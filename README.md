@@ -35,6 +35,8 @@ npm run dev
 
 Open http://localhost:3000 for a short manual page (`welcome.html`). Delete it when you build the home page. For production: `npm run build`, then `npm run start`.
 
+Behind a proxy that handles HTTPS, set `SITE_URL` to the public address, or form posts to your API are refused.
+
 ## Add things
 
 ```bash

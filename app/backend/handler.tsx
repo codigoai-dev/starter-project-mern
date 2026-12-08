@@ -30,10 +30,13 @@ export function handler(template: string) {
   router.use(express.json(), express.urlencoded({ extended: false }));
 
   // Refuse changes sent from another website.
+  // The sender must match this request's scheme, host and port, or the public SITE_URL (for HTTPS proxies).
   router.use('/api', (req, res, next) => {
     const origin = req.get('origin');
     const safe = ['GET', 'HEAD', 'OPTIONS'].includes(req.method);
-    if (!safe && origin && URL.parse(origin)?.host !== req.get('host')) return void res.status(403).json({ error: 'Forbidden' });
+    const from = origin && URL.parse(origin)?.origin;
+    const trusted = [`${req.protocol}://${req.get('host')}`, site.url].map(address => URL.parse(address)?.origin);
+    if (!safe && origin && (!from || !trusted.includes(from))) return void res.status(403).json({ error: 'Forbidden' });
     next();
   });
   for (const { path, module } of api) {
